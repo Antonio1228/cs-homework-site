@@ -41,7 +41,7 @@
                       <li>Use the last five digits, transform each digit d into a burst time with formula burst = 4*d + 9. The last five digits are 5,4,9,4,0 → bursts 29, 25, 45, 25, 9 for P1..P5 respectively.</li>
                       <li>Number of queues = (second digit mod 3) + 2 = (5 mod 3) + 2 = 4 queues (Q0..Q3).</li>
                       <li>Base time quantum = (last digit mod 5) + 4 = (0 mod 5) + 4 = 4. The queue quanta double each level: Q0=4, Q1=8, Q2=16, Q3=32.</li>
-                      <li>Aging threshold = (third digit) * 10 = 1 * 10 = 10 time units (used for explanation; aging does not trigger in this short example).</li>
+                      <li>Aging threshold = (third digit) * 10 = 1 * 10 = 10 time units in a hypothetical aging variant. Aging is disabled in the worked schedule.</li>
                     </ul>
                     
                     <h2>Problem setup — processes and parameters</h2>
@@ -59,7 +59,7 @@
                       <tr><td>P5</td><td>4</td><td>9</td></tr>
                     </table>
                     
-                    <p>MLFQ configuration (derived from seed): 4 queues Q0..Q3 with time quanta 4, 8, 16, 32 respectively. New arrivals enter Q0. If a process exhausts its quantum in a queue without finishing, it is demoted to the next lower queue. The lowest queue (Q3) uses RR with quantum 32 (effectively long). Preemption: any arrival to a higher-priority queue will preempt running lower-priority work at the next scheduling decision. We assume context-switch overhead = 0 for clarity.</p>
+                    <p>MLFQ configuration (derived from seed): 4 queues Q0..Q3 with time quanta 4, 8, 16, 32 respectively. New arrivals enter Q0. If a process exhausts its quantum in a queue without finishing, it is demoted to the next lower queue. The lowest queue (Q3) uses RR with quantum 32 (effectively long). Preemption: any arrival to a higher-priority queue will preempt running lower-priority work at the next scheduling decision. Aging is disabled in this trace, and context-switch overhead is zero.</p>
                     
                     <h2>High-level scheduling plan</h2>
                     
@@ -81,9 +81,9 @@
                         <th>Notes / arrivals during this interval</th>
                       </tr>
                       <tr><td>0 – 1</td><td>—</td><td>idle</td><td>—</td><td>idle</td><td>no processes yet</td></tr>
-                      <tr><td>1 – 5</td><td>P3</td><td>4</td><td>41</td><td>demoted to Q1</td><td>P1 arrives at 2, P5 at 4</td></tr>
-                      <tr><td>5 – 9</td><td>P1</td><td>4</td><td>25</td><td>demoted to Q1</td><td>P2 arrives at 5; P4 will arrive later at 7</td></tr>
-                      <tr><td>9 – 13</td><td>P5</td><td>4</td><td>5</td><td>demoted to Q1</td><td>P4 arrives at 7 (before this run finishes)</td></tr>
+                      <tr><td>1 – 5</td><td>P3</td><td>4</td><td>41</td><td>demoted to Q1</td><td>P1 arrives at 2; P5 arrives at 4</td></tr>
+                      <tr><td>5 – 9</td><td>P1</td><td>4</td><td>25</td><td>demoted to Q1</td><td>P2 arrives at 5; P4 arrives at 7</td></tr>
+                      <tr><td>9 – 13</td><td>P5</td><td>4</td><td>5</td><td>demoted to Q1</td><td>—</td></tr>
                       <tr><td>13 – 17</td><td>P2</td><td>4</td><td>21</td><td>demoted to Q1</td><td>—</td></tr>
                       <tr><td>17 – 21</td><td>P4</td><td>4</td><td>21</td><td>demoted to Q1</td><td>—</td></tr>
                       <tr><td>21</td><td colspan="5">Q0 is now empty; move to Q1</td></tr>
@@ -222,7 +222,7 @@
                     <ul>
                       <li>Confusing arrival times ordering: always insert newly arriving processes into Q0 immediately; they can preempt later when scheduler cycles back to Q0.</li>
                       <li>Forgetting demotion after the quantum: if a process uses the entire quantum at a level and is not finished, it must be demoted to the next lower queue.</li>
-                      <li>Applying aging rules incorrectly: aging moves processes up after waiting threshold is exceeded. In this example aging threshold = 10; however none of the processes waited that long in a lower queue before being scheduled (so aging did not change order). Always check aging triggers explicitly.</li>
+                      <li>Mixing aging policies: aging is disabled here. In a variant that promotes a process after 10 units of waiting, check promotion timing and tie-breaking before reusing any part of this trace.</li>
                       <li>Mixing up turnaround and waiting times: Turnaround = completion − arrival; Waiting = turnaround − burst. Do not subtract arrival from burst or mix up the two.</li>
                       <li>Rounding errors: keep integer time units consistent; do not introduce fractional times unless the model requires them.</li>
                     </ul>
@@ -236,7 +236,7 @@
                     <p>A2: New arrivals go into Q0 (highest priority). They do not immediately preempt the running process mid-quantum in this simplified simulation (we assumed preemption happens at scheduling decision points). In preemptive MLFQ variants, an arrival to a higher-priority queue may preempt a running lower-priority job immediately; always state your preemption model clearly.</p>
                     
                     <h3>Q3: How would aging change this example?</h3>
-                    <p>A3: Aging periodically promotes waiting processes to prevent starvation. If a process in a lower queue waits longer than the aging threshold (here computed as 10), it would be moved up a queue. In this specific run none of the processes waited continuously in a lower queue beyond 10 units before being scheduled, so aging did not alter the order. If aging had promoted a long-waiting job, it could have been scheduled earlier and would change completion and waiting times.</p>
+                    <p>A3: Aging is disabled in this worked trace. P3 moves to Q1 at t=5 and next runs at t=21, so it waits there for 16 units. A policy that promotes after 10 units would make P3 eligible for promotion before that dispatch. A separate trace would need explicit rules for when to promote and how to break ties.</p>
                     
                     <h3>Q4: Is MLFQ fair?</h3>
                     <p>A4: MLFQ aims to be responsive for short jobs and interactive tasks by giving them higher priority. However, it can starve long CPU-bound jobs if no aging is applied. Fairness depends on the chosen parameters (number of queues, quanta, aging policy). Proper tuning ensures a balance between responsiveness and fairness.</p>

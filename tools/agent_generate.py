@@ -224,26 +224,42 @@ def extract_title_from_html(html: str, fallback: str) -> str:
 
 
 def rebuild_articles_json() -> None:
-    """Rebuild articles.json from current root html files."""
-    exclude = {"index.html", "articles.html", "404.html"}
+    """Rebuild the article index without overwriting curated navigation metadata."""
+    path = Path("articles.json")
+    previous = load_json(path, [])
+    by_url = {
+        record["url"]: record
+        for record in (previous if isinstance(previous, list) else [])
+        if isinstance(record, dict) and isinstance(record.get("url"), str)
+    }
+    topics = {entry["filename"]: entry for entry in load_topic_bank()}
 
     items: List[Dict[str, Any]] = []
-    for p in sorted(Path(".").glob("*.html")):
-        if p.name in exclude:
-            continue
-        html = read_text(p)
-        title = extract_title_from_html(html, p.stem.replace("-", " "))
-        items.append(
-            {
-                "url": p.name,
-                "title": title,
-                "category": "",
-                "updated": TODAY,
-            }
+    for filename in sorted(list_existing_article_files()):
+        page = Path(filename)
+        current = by_url.get(filename, {})
+        topic = topics.get(filename, {})
+        title = extract_title_from_html(read_text(page), page.stem.replace("-", " "))
+        category = next(
+            (value for value in (current.get("category"), topic.get("category"))
+             if value in CATEGORY_ORDER),
+            "",
         )
+        record = {
+            "url": filename,
+            "title": title,
+            "category": category,
+            "updated": current.get("updated") or TODAY,
+        }
+        curated = current or topic
+        for key, kind in (("featured", bool), ("rank", int), ("tags", str)):
+            value = curated.get(key)
+            if type(value) is kind:
+                record[key] = value
 
-    write_text(Path("articles.json"), json.dumps(
-        items, ensure_ascii=False, indent=2))
+        items.append(record)
+
+    write_text(path, json.dumps(items, ensure_ascii=False, indent=2) + "\n")
 
 
 def rebuild_faq_json() -> None:

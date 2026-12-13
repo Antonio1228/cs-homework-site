@@ -70,7 +70,7 @@
         <section id="top-examples" class="card">
             <h2>Top Examples (Auto)</h2>
             <p style="margin-top:-6px; color:#a9b7d6; font-size:13px;">
-                Auto-generated from <code>articles.json</code> where <code>featured:true</code>.
+                Browse worked examples in this topic. where <code>featured:true</code>.
             </p>
             <ul class="links" id="topExamplesList"></ul>
         </section>
@@ -234,7 +234,7 @@
                             if (hay.includes(w)) s += 1;
                         }
 
-                        if (a.featured === true) s += 1;
+                        if (s > 0 && a.featured === true) s += 1;
                         return s;
                     }
 
